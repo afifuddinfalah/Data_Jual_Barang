@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TokoKu POS - Pro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b14;
+    --surface: #0d1120;
+    --surface2: #131827;
+    --surface3: #1a2035;
+    --border: rgba(99,115,177,0.18);
+    --border-hover: rgba(99,115,177,0.35);
+    --accent: #6366f1;
+    --accent-glow: rgba(99,102,241,0.25);
+    --accent2: #f472b6;
+    --accent3: #34d399;
+    --accent4: #fbbf24;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+    --card-radius: 20px;
+    --input-radius: 12px;
+    --transition: all 0.22s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 20% -10%, rgba(99,102,241,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 110%, rgba(244,114,182,0.08) 0%, transparent 50%);
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+
+  /* ── HEADER ── */
+  header {
+    background: rgba(13,17,32,0.85);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(20px) saturate(1.6);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  }
+
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  .logo-text h1 { font-family: 'Space Grotesk', sans-serif; font-size: 1rem; font-weight: 700; letter-spacing: -0.3px; }
+  .logo-text span { font-size: 0.65rem; color: var(--text-muted); font-weight: 500; }
+
+  .header-actions { display: flex; gap: 8px; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    padding: 9px 16px; border-radius: 10px; border: none;
+    font-family: 'Inter', sans-serif; font-size: 0.78rem; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    transition: var(--transition); position: relative; overflow: hidden;
+  }
+  .btn::after {
+    content: ''; position: absolute; inset: 0;
+    background: rgba(255,255,255,0); transition: var(--transition);
+  }
+  .btn:hover::after { background: rgba(255,255,255,0.08); }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-outline {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  .btn-outline:hover { border-color: var(--border-hover); color: var(--text); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #818cf8);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(99,102,241,0.35);
+  }
+  .btn-primary:hover { box-shadow: 0 6px 28px rgba(99,102,241,0.5); transform: translateY(-1px); }
+
+  .btn-success {
+    background: linear-gradient(135deg, #059669, var(--accent3));
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(52,211,153,0.25);
+  }
+  .btn-success:hover { box-shadow: 0 6px 22px rgba(52,211,153,0.4); transform: translateY(-1px); }
+
+  .btn-danger {
+    background: rgba(239,68,68,0.12);
+    border: 1px solid rgba(239,68,68,0.2);
+    color: #f87171;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.22); border-color: rgba(239,68,68,0.4); }
+
+  /* ── MAIN ── */
+  main { max-width: 1440px; margin: 0 auto; padding: 20px 16px; }
+
+  /* ── STATS ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    transition: var(--transition);
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .stat-card:nth-child(1)::before { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+  .stat-card:nth-child(2)::before { background: linear-gradient(90deg, #059669, var(--accent3)); }
+  .stat-card:nth-child(3)::before { background: linear-gradient(90deg, var(--accent4), #f97316); }
+  .stat-card:hover { border-color: var(--border-hover); transform: translateY(-2px); }
+
+  .stat-icon {
+    width: 36px; height: 36px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; margin-bottom: 10px;
+  }
+  .stat-card:nth-child(1) .stat-icon { background: rgba(99,102,241,0.15); }
+  .stat-card:nth-child(2) .stat-icon { background: rgba(52,211,153,0.12); }
+  .stat-card:nth-child(3) .stat-icon { background: rgba(251,191,36,0.12); }
+
+  .stat-label { font-size: 0.62rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; letter-spacing: 0.6px; }
+  .stat-value { font-family: 'Space Grotesk', sans-serif; font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+  .stat-card:last-child { grid-column: span 2; }
+
+  @media (min-width: 768px) {
+    .stats-row { grid-template-columns: repeat(3, 1fr); }
+    .stat-card:last-child { grid-column: span 1; }
+    .stat-value { font-size: 1.35rem; }
+  }
+
+  /* ── LAYOUT ── */
+  .two-col { display: grid; grid-template-columns: 1fr; gap: 20px; }
+  @media (min-width: 1100px) { .two-col { grid-template-columns: 390px 1fr; } }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    overflow: hidden;
+  }
+
+  .card-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    font-size: 0.88rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.015);
+    gap: 12px;
+  }
+  .card-header-left { display: flex; align-items: center; gap: 8px; }
+  .card-header-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .card-body { padding: 20px; }
+
+  /* ── FORM ── */
+  .form-group { margin-bottom: 14px; }
+
+  label {
+    display: block;
+    font-size: 0.67rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 7px;
+  }
+
+  input, select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--input-radius);
+    padding: 11px 14px;
+    color: var(--text);
+    outline: none;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.88rem;
+    transition: var(--transition);
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  input:focus, select:focus {
+    border-color: var(--accent);
+    background: rgba(99,102,241,0.05);
+    box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+  }
+  input::placeholder { color: var(--text-muted); font-size: 0.82rem; }
+  select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 34px; }
+  select option { background: #131827; }
+
+  /* Native date input fix */
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.4); cursor: pointer; }
+
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ── UPLOAD AREA ── */
+  .upload-area {
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    text-align: center;
+    cursor: pointer;
+    background: var(--surface2);
+    margin-bottom: 5px;
+    transition: var(--transition);
+    position: relative;
+  }
+  .upload-area:hover { border-color: var(--accent); background: rgba(99,102,241,0.04); }
+  .upload-area-icon { font-size: 24px; display: block; margin-bottom: 6px; }
+  #imgPreview { width: 100%; max-height: 180px; object-fit: contain; border-radius: 10px; display: none; margin-top: 10px; }
+
+  /* ── CALC BOX ── */
+  .calc-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-around;
+    text-align: center;
+    gap: 12px;
+  }
+  .ci-label { font-size: 0.6rem; color: var(--text-muted); margin-bottom: 5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; }
+  .ci-val { font-family: 'Space Grotesk', sans-serif; font-size: 1rem; font-weight: 700; }
+  .calc-divider { width: 1px; background: var(--border); align-self: stretch; }
+
+  /* ── SUBMIT BUTTON ── */
+  .btn-submit {
+    width: 100%; justify-content: center; padding: 14px;
+    font-size: 0.95rem; border-radius: 14px; letter-spacing: 0.2px;
+    background: linear-gradient(135deg, var(--accent) 0%, #818cf8 50%, var(--accent2) 100%);
+    background-size: 200% 100%; background-position: 0% 0%;
+    box-shadow: 0 4px 24px rgba(99,102,241,0.4);
+    color: #fff; border: none; cursor: pointer;
+    font-family: 'Inter', sans-serif; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+    transition: all 0.3s ease;
+  }
+  .btn-submit:hover { background-position: 100% 0%; box-shadow: 0 6px 30px rgba(99,102,241,0.55); transform: translateY(-1px); }
+  .btn-submit:active { transform: translateY(0); }
+
+  /* ── TABLE ── */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; min-width: 520px; }
+
+  thead tr { background: var(--surface2); }
+  th {
+    padding: 12px 16px;
+    text-align: left;
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(30,33,53,0.8);
+    font-size: 0.83rem;
+    vertical-align: middle;
+  }
+  tbody tr { transition: background 0.15s; }
+  tbody tr:hover { background: rgba(255,255,255,0.025); }
+  tbody tr:last-child td { border-bottom: none; }
+
+  .img-thumb {
+    width: 40px; height: 40px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: var(--transition);
+  }
+  .img-thumb:hover { border-color: var(--accent); transform: scale(1.08); }
+
+  .no-photo {
+    width: 40px; height: 40px; border-radius: 8px;
+    background: var(--surface3); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: var(--text-muted);
+  }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 99px; font-size: 0.67rem; font-weight: 600;
+  }
+  .badge-sell { background: rgba(99,102,241,0.15); color: #a5b4fc; }
+  .badge-in { background: rgba(52,211,153,0.12); color: #6ee7b7; }
+
+  .item-name { font-weight: 600; font-size: 0.83rem; color: var(--text); }
+  .item-date { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+
+  .search-wrap { position: relative; }
+  .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+  .search-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px 8px 32px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.78rem;
+    width: 100%; max-width: 210px;
+    outline: none; transition: var(--transition);
+  }
+  .search-box:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .search-box::placeholder { color: var(--text-muted); }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    text-align: center; padding: 50px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state-icon { font-size: 36px; display: block; margin-bottom: 12px; opacity: 0.5; }
+  .empty-state p { font-size: 0.85rem; }
+
+  /* ── MODAL ── */
+  #modalZoom {
+    display: none; position: fixed; z-index: 1000;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.92); backdrop-filter: blur(12px);
+    justify-content: center; align-items: center; padding: 24px;
+  }
+  #modalZoom img {
+    max-width: 100%; max-height: 88%;
+    border-radius: 14px;
+    box-shadow: 0 20px 80px rgba(0,0,0,0.7);
+    border: 1px solid var(--border);
+  }
+  .modal-close {
+    position: absolute; top: 16px; right: 16px;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: rgba(255,255,255,0.1); border: 1px solid var(--border);
+    color: white; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: var(--transition);
+  }
+  .modal-close:hover { background: rgba(255,255,255,0.2); }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(10px);
+    background: linear-gradient(135deg, #059669, var(--accent3));
+    color: white; padding: 12px 22px; border-radius: 99px;
+    font-size: 0.8rem; font-weight: 700; display: none; z-index: 10000;
+    box-shadow: 0 8px 30px rgba(52,211,153,0.4);
+    animation: slideUp 0.3s ease forwards;
+    white-space: nowrap;
+  }
+  @keyframes slideUp { from { transform: translateX(-50%) translateY(20px); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+
+  /* ── DIVIDER ── */
+  .section-divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  /* ── HIDE MOBILE ── */
+  .hide-mobile { display: none; }
+  @media (min-width: 640px) { .hide-mobile { display: inline; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🏪</div>
+    <div class="logo-text">
+      <h1>TokoKu POS</h1>
+      <span>Manajemen Toko Modern</span>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-outline" onclick="sinkronDariCloud()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 .49-3"></path></svg>
+      <span class="hide-mobile">Sinkron</span>
+    </button>
+    <button class="btn btn-success" onclick="exportExcel()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+      <span class="hide-mobile">Export Excel</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-icon">💰</div>
+      <div class="stat-label">Total Omzet</div>
+      <div class="stat-value" id="statTotal" style="color:#a5b4fc">Rp 0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📈</div>
+      <div class="stat-label">Total Laba</div>
+      <div class="stat-value" id="statLaba" style="color:var(--accent3)">Rp 0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">🛍️</div>
+      <div class="stat-label">Items Terjual</div>
+      <div class="stat-value" id="statItems" style="color:var(--accent4)">0</div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <!-- FORM -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-left">
+          <div class="card-header-dot"></div>
+          Input Transaksi
+        </div>
+      </div>
+      <div class="card-body">
+
+        <div class="form-group">
+  <label>Foto Barang</label>
+  <div class="upload-area" onclick="document.getElementById('inputFoto').click()">
+    <span class="upload-area-icon">📷</span>
+    <span id="uploadTxt" style="font-size: 0.78rem; color: var(--text-muted);">Ketuk untuk foto atau pilih dari galeri</span>
+    <!-- Atribut capture="environment" dihapus agar galeri bisa terbuka -->
+    <input type="file" id="inputFoto" hidden accept="image/*" onchange="handleImage(this)">
+    <img id="imgPreview">
+  </div>
+</div>
+
+        <div class="form-group">
+          <label>Kategori Barang</label>
+          <select id="namaBarang" onchange="autoSuggest()">
+            <option value="">— Pilih Kategori —</option>
+            <option value="One Set">👗 One Set</option>
+            <option value="Daster">👗 Daster</option>
+            <option value="Tas">👜 Tas</option>
+            <option value="Cardigan">🧥 Cardigan</option>
+            <option value="Kaos">👕 Kaos</option>
+            <option value="Lainnya">📦 Lainnya</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Nama Varian / Warna</label>
+          <input type="text" id="varianBarang" placeholder="Contoh: Merah, Motif Bunga...">
+        </div>
+
+        <div class="row-2">
+          <div class="form-group">
+            <label>Tanggal</label>
+            <input type="date" id="tanggal">
+          </div>
+          <div class="form-group">
+            <label>Jenis Transaksi</label>
+            <select id="jenis">
+              <option value="Penjualan">📤 Penjualan</option>
+              <option value="Masuk">📥 Stok Masuk</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div class="row-2">
+          <div class="form-group">
+            <label>Harga Modal</label>
+            <input type="number" id="hargaModal" oninput="calcFromModal()" placeholder="0">
+          </div>
+          <div class="form-group">
+            <label>% Margin Laba</label>
+            <input type="number" id="pctLaba" value="20" oninput="calcFromPct()">
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="form-group">
+            <label>Harga Jual</label>
+            <input type="number" id="hargaJual" oninput="calcFromJual()" placeholder="0">
+          </div>
+          <div class="form-group">
+            <label>Jumlah (Qty)</label>
+            <input type="number" id="jumlah" value="1" min="1" oninput="calcProfit()">
+          </div>
+        </div>
+
+        <div class="calc-box">
+          <div>
+            <div class="ci-label">Untung / pcs</div>
+            <div class="ci-val" style="color:var(--accent3)" id="labaPerPcs">Rp 0</div>
+          </div>
+          <div class="calc-divider"></div>
+          <div>
+            <div class="ci-label">Total Bayar</div>
+            <div class="ci-val" style="color:var(--accent4)" id="totalJual">Rp 0</div>
+          </div>
+        </div>
+
+        <button class="btn-submit" onclick="tambahData()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          Simpan & Sinkron ke Cloud
+        </button>
+
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-left">
+          <div class="card-header-dot" style="background:var(--accent3); box-shadow: 0 0 8px var(--accent3)"></div>
+          Riwayat Transaksi
+        </div>
+        <div class="search-wrap">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" id="searchBar" class="search-box" placeholder="Cari barang..." oninput="renderTable()">
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Foto</th>
+              <th>Barang</th>
+              <th>Jenis</th>
+              <th>Jual</th>
+              <th>Qty</th>
+              <th>Laba</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- MODAL -->
+<div id="modalZoom" onclick="this.style.display='none'">
+  <div class="modal-close">✕</div>
+  <img id="imgZoomed" src="">
+</div>
+
+<div id="toast">✅ Transaksi berhasil disimpan</div>
+
+<script>
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwRxqY-2zMexoXKNoRzMlv3TMtGC2PTBT4fXUG0xnotsKW2t0FhTccvst9XDmng_65q-g/exec";
+
+  let data = JSON.parse(localStorage.getItem('tokokuData') || '[]');
+  let currentBase64 = "";
+  let photoCache = {}; // cache foto dari IndexedDB, key = String(id)
+
+  document.getElementById('tanggal').valueAsDate = new Date();
+
+  /* ============================================================
+     PENYIMPANAN FOTO — IndexedDB (terpisah dari data transaksi)
+     -------------------------------------------------------------
+     Sebelumnya foto (base64) disimpan jadi satu dengan data
+     transaksi di localStorage, lalu ikut "dicocokkan ulang" setiap
+     kali sinkron ke cloud. Ini bermasalah karena:
+       1. localStorage kapasitasnya kecil (±5-10MB) — gampang penuh
+          kalau foto menumpuk, dan penyimpanan baru bisa gagal diam-diam.
+       2. Google Sheets (lewat Apps Script) TIDAK menyimpan foto sama
+          sekali — satu sel sheet maksimal ~50.000 karakter, base64
+          foto jauh melebihi itu.
+       3. Proses "merge" foto saat sinkron bergantung pada pencocokan
+          id, yang rawan meleset (id angka besar bisa berubah format
+          saat bolak-balik lewat Spreadsheet).
+
+     Solusinya: foto sekarang disimpan PERMANEN di IndexedDB
+     (kapasitas jauh lebih besar & stabil), dan SAMA SEKALI TIDAK
+     ikut dikirim atau ditimpa oleh proses sinkron cloud. Sinkron
+     cloud hanya untuk data angka/teks transaksi.
+  ============================================================ */
+  const DB_NAME = 'TokoKuPhotoDB';
+  const STORE_NAME = 'photos';
+  let dbInstance = null;
+
+  function openPhotoDB() {
+    return new Promise((resolve, reject) => {
+      if (dbInstance) return resolve(dbInstance);
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+      };
+      req.onsuccess = (e) => { dbInstance = e.target.result; resolve(dbInstance); };
+      req.onerror = (e) => reject(e);
+    });
+  }
+
+  function savePhoto(id, base64) {
+    if (!base64) return Promise.resolve();
+    return openPhotoDB().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(base64, String(id));
+      tx.oncomplete = () => resolve();
+      tx.onerror = (e) => reject(e);
+    }));
+  }
+
+  function deletePhotoDB(id) {
+    return openPhotoDB().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(String(id));
+      tx.oncomplete = () => resolve();
+      tx.onerror = (e) => reject(e);
+    }));
+  }
+
+  function getAllPhotosDB() {
+    return openPhotoDB().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const keysReq = store.getAllKeys();
+      const valsReq = store.getAll();
+      tx.oncomplete = () => {
+        const map = {};
+        keysReq.result.forEach((k, i) => { map[k] = valsReq.result[i]; });
+        resolve(map);
+      };
+      tx.onerror = (e) => reject(e);
+    }));
+  }
+
+  async function refreshPhotoCache() {
+    try { photoCache = await getAllPhotosDB(); }
+    catch (e) { console.warn('Gagal memuat cache foto:', e); }
+  }
+
+  // Migrasi sekali jalan: pindahkan foto lama yang masih nyangkut di
+  // localStorage (field d.foto, dari versi sebelumnya) ke IndexedDB,
+  // supaya foto yang masih sempat tersimpan tidak ikut hilang.
+  async function migrateOldPhotos() {
+    let changed = false;
+    for (const d of data) {
+      if (d.foto) {
+        try { await savePhoto(d.id, d.foto); } catch (e) { /* abaikan, coba lagi lain kali */ }
+        delete d.foto;
+        changed = true;
+      }
+    }
+    if (changed) saveLocalData();
+  }
+
+  function saveLocalData() {
+    try {
+      localStorage.setItem('tokokuData', JSON.stringify(data));
+    } catch (e) {
+      console.error('Gagal menyimpan ke localStorage:', e);
+      alert('Penyimpanan lokal HP penuh. Data transaksi terbaru tetap tampil di layar, tapi sebaiknya Export Excel & hapus riwayat lama supaya tidak hilang.');
+    }
+  }
+
+  async function sinkronDariCloud() {
+    try {
+      const response = await fetch(SCRIPT_URL + "?t=" + new Date().getTime());
+      const cloudData = await response.json();
+      if (cloudData && Array.isArray(cloudData)) {
+        // fotoUrl (link Drive) IKUT disinkron — ini yang bikin foto bisa
+        // muncul di semua device. Field "foto" lama (base64 mentah, kalau
+        // masih ada sisa dari versi sebelumnya) tetap dibuang karena sudah
+        // tidak relevan.
+        data = cloudData.map(cd => {
+          const { foto, ...rest } = cd;
+          return rest;
+        });
+        saveLocalData();
+        renderTable();
+        updateStats();
+      }
+    } catch (e) {
+      renderTable();
+      updateStats();
+    }
+  }
+
+  // ============================================================
+  // Upload foto ke Google Drive lewat Apps Script, balikin URL publik.
+  // Pakai Content-Type 'text/plain' supaya tidak memicu CORS preflight
+  // (Apps Script Web App tidak menangani request OPTIONS).
+  // ============================================================
+  async function uploadFotoKeCloud(id, base64) {
+    try {
+      const res = await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ type: 'foto', id, base64 })
+      });
+      const json = await res.json();
+      return json.url || '';
+    } catch (e) {
+      console.warn('Gagal upload foto ke Drive (lanjut pakai foto lokal):', e);
+      return '';
+    }
+  }
+
+  async function hapusFotoDiCloud(fotoUrl) {
+    const match = fotoUrl && fotoUrl.match(/\/d\/([^/]+)/);
+    if (!match) return;
+    try {
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ type: 'hapusFoto', fileId: match[1] })
+      });
+    } catch (e) { /* bukan kritikal, abaikan */ }
+  }
+
+  function handleImage(input) {
+    const file = input.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.src = e.target.result;
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 400;
+          const scaleSize = MAX_WIDTH / img.width;
+          canvas.width = MAX_WIDTH;
+          canvas.height = img.height * scaleSize;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          currentBase64 = canvas.toDataURL('image/jpeg', 0.7);
+          document.getElementById('imgPreview').src = currentBase64;
+          document.getElementById('imgPreview').style.display = 'block';
+          document.getElementById('uploadTxt').style.display = 'none';
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  function zoomImg(src) {
+    document.getElementById('imgZoomed').src = src;
+    document.getElementById('modalZoom').style.display = 'flex';
+  }
+
+  function autoSuggest() {
+    const sugg = { 'One Set': 85000, 'Daster': 35000, 'Tas': 55000, 'Cardigan': 65000, 'Kaos': 30000 };
+    const v = document.getElementById('namaBarang').value;
+    if (sugg[v]) {
+      document.getElementById('hargaModal').value = sugg[v];
+      calcFromPct();
+    }
+  }
+
+  function calcFromModal() { calcFromPct(); }
+  function calcFromPct() {
+    const m = parseFloat(document.getElementById('hargaModal').value) || 0;
+    const p = parseFloat(document.getElementById('pctLaba').value) || 0;
+    document.getElementById('hargaJual').value = Math.round(m * (1 + p / 100));
+    calcProfit();
+  }
+  function calcFromJual() {
+    const m = parseFloat(document.getElementById('hargaModal').value) || 0;
+    const j = parseFloat(document.getElementById('hargaJual').value) || 0;
+    if (m > 0) document.getElementById('pctLaba').value = (((j - m) / m) * 100).toFixed(1);
+    calcProfit();
+  }
+  function calcProfit() {
+    const m = parseFloat(document.getElementById('hargaModal').value) || 0;
+    const j = parseFloat(document.getElementById('hargaJual').value) || 0;
+    const q = parseFloat(document.getElementById('jumlah').value) || 1;
+    document.getElementById('labaPerPcs').textContent = fmt(j - m);
+    document.getElementById('totalJual').textContent = fmt(j * q);
+  }
+
+  function fmt(n) { return 'Rp ' + Math.round(n || 0).toLocaleString('id-ID'); }
+
+  async function tambahData() {
+    const nama = document.getElementById('namaBarang').value;
+    const varian = document.getElementById('varianBarang').value;
+    const modal = parseFloat(document.getElementById('hargaModal').value) || 0;
+    const jual = parseFloat(document.getElementById('hargaJual').value) || 0;
+    const qty = parseFloat(document.getElementById('jumlah').value) || 1;
+    if (!nama || jual === 0) return alert('Lengkapi data utama!');
+
+    // id berupa string unik (bukan angka besar) supaya aman saat
+    // bolak-balik lewat Google Sheets, tidak berubah format jadi notasi ilmiah
+    const id = 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const row = {
+      id,
+      tanggal: document.getElementById('tanggal').value,
+      nama: varian ? `${nama} (${varian})` : nama,
+      jenis: document.getElementById('jenis').value,
+      modal, jual, qty,
+      totalJual: jual * qty,
+      totalLaba: (jual - modal) * qty,
+      fotoUrl: '' // diisi di bawah kalau ada foto & berhasil diupload ke Drive
+    };
+
+    // 1) simpan foto lokal dulu (instan) — supaya langsung tampil walau
+    //    upload ke Drive belum/gagal selesai (mis. koneksi lambat/offline)
+    if (currentBase64) {
+      try {
+        await savePhoto(id, currentBase64);
+        photoCache[String(id)] = currentBase64;
+      } catch (e) {
+        console.warn('Gagal menyimpan foto secara lokal:', e);
+      }
+    }
+
+    data.push(row);
+    saveLocalData();
+    renderTable();
+    updateStats();
+
+    try {
+      // 2) upload foto ke Drive, dapatkan link publiknya
+      if (currentBase64) {
+        const fotoUrl = await uploadFotoKeCloud(id, currentBase64);
+        if (fotoUrl) {
+          row.fotoUrl = fotoUrl;
+          const idx = data.findIndex(d => d.id === id);
+          if (idx > -1) data[idx].fotoUrl = fotoUrl;
+          saveLocalData();
+          renderTable();
+        }
+      }
+
+      // 3) kirim baris transaksi (termasuk fotoUrl) ke Sheet
+      await fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(row) });
+      showToast();
+      resetForm();
+      setTimeout(sinkronDariCloud, 2000);
+    } catch (err) {
+      alert("Tersimpan di HP, tapi gagal kirim ke Cloud. Cek Internet.");
+    }
+  }
+
+  function renderTable() {
+    const query = document.getElementById('searchBar').value.toLowerCase();
+    const tbody = document.getElementById('tableBody');
+    const filtered = data.filter(d => (d.nama || "").toLowerCase().includes(query)).slice().reverse();
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><span class="empty-state-icon">🗂️</span><p>Belum ada transaksi. Tambahkan data pertamamu!</p></div></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(d => {
+      // Prioritas: link Drive (fotoUrl) dari cloud — supaya tampil di semua
+      // device. Kalau belum ada (baru saja disimpan & belum sempat upload,
+      // atau lagi offline), fallback ke foto lokal di IndexedDB.
+      const foto = d.fotoUrl || photoCache[String(d.id)];
+      return `
+      <tr>
+        <td>${foto
+          ? `<img src="${foto}" class="img-thumb" onclick="zoomImg('${foto}')" alt="foto">`
+          : `<div class="no-photo">📦</div>`
+        }</td>
+        <td>
+          <div class="item-name">${d.nama}</div>
+          <div class="item-date">${d.tanggal}</div>
+        </td>
+        <td>
+          <span class="badge ${d.jenis === 'Penjualan' ? 'badge-sell' : 'badge-in'}">
+            ${d.jenis === 'Penjualan' ? '📤' : '📥'} ${d.jenis}
+          </span>
+        </td>
+        <td style="color:var(--accent4); font-weight:600; font-family:'Space Grotesk',sans-serif">${fmt(d.jual)}</td>
+        <td style="color:var(--text-dim); font-weight:600">${d.qty}</td>
+        <td style="color:var(--accent3); font-weight:700; font-family:'Space Grotesk',sans-serif">${fmt(d.totalLaba)}</td>
+        <td><button class="btn btn-danger" onclick="hapus('${d.id}')">🗑️</button></td>
+      </tr>
+    `;
+    }).join('');
+  }
+
+  function updateStats() {
+    const sales = data.filter(d => d.jenis === 'Penjualan');
+    const totalOmzet = sales.reduce((s, d) => s + (parseFloat(d.totalJual) || 0), 0);
+    const totalLaba = sales.reduce((s, d) => s + (parseFloat(d.totalLaba) || 0), 0);
+    const totalQty = sales.reduce((s, d) => s + (parseFloat(d.qty) || 0), 0);
+    document.getElementById('statTotal').textContent = fmt(totalOmzet);
+    document.getElementById('statLaba').textContent = fmt(totalLaba);
+    document.getElementById('statItems').textContent = totalQty;
+  }
+
+  function resetForm() {
+    ['namaBarang', 'varianBarang', 'hargaModal', 'hargaJual'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('jumlah').value = 1;
+    document.getElementById('imgPreview').style.display = 'none';
+    document.getElementById('uploadTxt').style.display = 'block';
+    currentBase64 = "";
+    calcProfit();
+  }
+
+  async function hapus(id) {
+    if (confirm('Hapus item ini dari riwayat?')) {
+      const item = data.find(d => String(d.id) === String(id));
+      data = data.filter(d => String(d.id) !== String(id));
+      saveLocalData();
+      try { await deletePhotoDB(id); } catch (e) {}
+      delete photoCache[String(id)];
+
+      // Kirim perintah hapus ke Google Sheets
+      try {
+        fetch(SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ type: 'hapusData', id: id })
+        });
+      } catch (e) { console.warn("Gagal request hapus ke Sheets", e); }
+
+      if (item && item.fotoUrl) {
+        hapusFotoDiCloud(item.fotoUrl); 
+      }
+      renderTable(); updateStats();
+    }
+  }
+
+  function showToast() {
+    const t = document.getElementById('toast');
+    t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 2500);
+  }
+
+  function exportExcel() {
+    if (data.length === 0) return alert('Tidak ada data untuk di-export');
+    const ws = XLSX.utils.json_to_sheet(data.map(d => ({
+      Tanggal: d.tanggal,
+      Barang: d.nama,
+      Jenis: d.jenis,
+      Modal: d.modal,
+      Jual: d.jual,
+      Qty: d.qty,
+      'Total Jual': d.totalJual,
+      'Total Laba': d.totalLaba,
+      'Link Foto': d.fotoUrl || ''
+    })));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Laporan");
+    XLSX.writeFile(wb, `Laporan_TokoKu_${new Date().toISOString().split('T')[0]}.xlsx`);
+  }
+
+  window.onload = async function() {
+    await migrateOldPhotos();
+    await refreshPhotoCache();
+    renderTable();
+    updateStats();
+    sinkronDariCloud();
+  };
+</script>
+</body>
+</html>
